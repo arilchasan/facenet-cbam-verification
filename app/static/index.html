@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verifikasi Wajah 1:1 (Dokumen Identitas vs Selfie) — Model 1 vs Model 2</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight">
+          Sistem Verifikasi Identitas Wajah (1:1)
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-300">
+          Komparasi Model 1 (FaceNet + CBAM Cosine) vs. Model 2 (FaceNet Standar Euclidean)
+        </p>
+      </div>
+      <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 w-fit">
+        Prototipe Penelitian Jurnal
+      </span>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- Form Upload KTP & Selfie -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+      <h2 class="text-base sm:text-lg font-semibold text-slate-900 mb-4">
+        1. Input Citra Verifikasi (Dokumen & Selfie)
+      </h2>
+
+      <form id="verifyForm" class="space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+          <!-- Upload KTP -->
+          <div class="border-2 border-dashed border-slate-300 rounded-xl p-4 flex flex-col items-center justify-between bg-slate-50/60 hover:border-blue-500 transition">
+            <div class="w-full text-center mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded">
+                Citra Referensi (Anchor)
+              </span>
+              <h3 class="font-semibold text-slate-800 mt-2">Foto Dokumen Identitas (KTP, Ijazah, SIM, dll.)</h3>
+              <p class="text-xs text-slate-500">Pastikan area wajah pada dokumen terlihat jelas</p>
+            </div>
+
+            <div class="w-full h-44 bg-white rounded-lg border border-slate-200 flex items-center justify-center overflow-hidden mb-3">
+              <img id="previewKtp" class="hidden w-full h-full object-contain" alt="Preview Dokumen" />
+              <span id="placeholderKtp" class="text-xs text-slate-400">Belum ada foto dokumen dipilih</span>
+            </div>
+
+            <label class="w-full cursor-pointer bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-sm font-medium py-2 px-4 rounded-lg text-center transition">
+              Pilih / Ambil Foto Dokumen
+              <input id="inputKtp" type="file" accept="image/*" capture="environment" class="hidden" required />
+            </label>
+          </div>
+
+          <!-- Upload Selfie -->
+          <div class="border-2 border-dashed border-slate-300 rounded-xl p-4 flex flex-col items-center justify-between bg-slate-50/60 hover:border-indigo-500 transition">
+            <div class="w-full text-center mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded">
+                Citra Uji (Probe)
+              </span>
+              <h3 class="font-semibold text-slate-800 mt-2">Foto Selfie Langsung</h3>
+              <p class="text-xs text-slate-500">Posisi wajah menghadap lurus ke kamera depan</p>
+            </div>
+
+            <div class="w-full h-44 bg-white rounded-lg border border-slate-200 flex items-center justify-center overflow-hidden mb-3">
+              <img id="previewSelfie" class="hidden w-full h-full object-contain" alt="Preview Selfie" />
+              <span id="placeholderSelfie" class="text-xs text-slate-400">Belum ada foto Selfie dipilih</span>
+            </div>
+
+            <label class="w-full cursor-pointer bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-sm font-medium py-2 px-4 rounded-lg text-center transition">
+              Pilih / Ambil Foto Selfie
+              <input id="inputSelfie" type="file" accept="image/*" capture="user" class="hidden" required />
+            </label>
+          </div>
+        </div>
+
+        <!-- Pengaturan Kalibrasi Threshold & Skenario Uji -->
+        <div class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+          <div>
+            <label for="degradationMode" class="block text-xs font-semibold text-slate-600 mb-1">
+              Skenario Degradasi Citra Dokumen
+            </label>
+            <select id="degradationMode" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="normal">Normal (Tanpa Gangguan)</option>
+              <option value="blur">Gaussian Blur (11×11)</option>
+              <option value="sp_003">Salt & Pepper (0.03)</option>
+              <option value="sp_005">Salt & Pepper (0.05)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="thresholdM1" class="block text-xs font-semibold text-blue-700 mb-1">
+              Threshold Model 1 (Cosine)
+            </label>
+            <input id="thresholdM1" type="number" step="0.01" min="0.05" max="1.50" value="0.64" class="w-full rounded-lg border border-blue-300 bg-blue-50/40 px-3 py-2 text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <div>
+            <label for="thresholdM2" class="block text-xs font-semibold text-slate-700 mb-1">
+              Threshold Model 2 (Euclidean)
+            </label>
+            <input id="thresholdM2" type="number" step="0.01" min="0.10" max="2.50" value="1.00" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <div>
+            <label for="sampleLabel" class="block text-xs font-semibold text-slate-600 mb-1">
+              Label Subjek (Opsional)
+            </label>
+            <input id="sampleLabel" type="text" placeholder="misal: Subjek_01_Beda" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button id="submitBtn" type="submit" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-6 rounded-lg text-sm shadow transition flex items-center justify-center gap-2">
+            <span id="btnText">Proses Verifikasi (Model 1 & 2)</span>
+            <svg id="btnSpinner" class="hidden animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+            </svg>
+          </button>
+        </div>
+      </form>
+
+      <!-- Alert Error -->
+      <div id="errorBox" class="hidden mt-4 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm"></div>
+    </section>
+
+    <!-- Hasil Analisis Detail -->
+    <section id="resultSection" class="hidden space-y-6">
+
+      <!-- Tahap Preprocessing: Face Cropping ROI -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <h2 class="text-base sm:text-lg font-semibold text-slate-900">
+            2. Hasil Preprocessing (Deteksi & Cropping Wajah 160×160 px)
+          </h2>
+          <span id="appliedModeBadge" class="text-xs font-medium px-3 py-1 rounded-full bg-slate-100 text-slate-700 w-fit"></span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 items-center">
+          <div class="col-span-1 flex flex-col items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <img id="cropKtpImg" class="w-28 h-28 sm:w-32 sm:h-32 rounded-lg object-cover border border-slate-300" alt="Crop Dokumen" />
+            <span class="text-xs font-semibold text-slate-700 mt-2">Input Dokumen (160×160)</span>
+            <span id="bboxKtpText" class="text-[11px] text-slate-500"></span>
+          </div>
+
+          <div class="col-span-1 flex flex-col items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <img id="cropSelfieImg" class="w-28 h-28 sm:w-32 sm:h-32 rounded-lg object-cover border border-slate-300" alt="Crop Selfie" />
+            <span class="text-xs font-semibold text-slate-700 mt-2">Input Selfie (160×160)</span>
+            <span id="bboxSelfieText" class="text-[11px] text-slate-500"></span>
+          </div>
+
+          <div class="col-span-2 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1.5">
+            <p class="font-semibold text-slate-800 text-sm">Catatan Pipeline Ekstraksi Fitur:</p>
+            <p>• Kedua wajah dipotong otomatis dengan margin 5% agar fokus ke area fitur wajah dan meminimalkan latar dokumen.</p>
+            <p>• Citra dinormalisasi ke rentang piksel <code class="bg-slate-200 px-1 rounded">[0.0, 1.0]</code> sebelum diekstrak oleh Model 1 dan Model 2.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Komparasi Side-by-Side: Model 1 vs Model 2 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Card Model 1 -->
+        <div class="bg-white rounded-2xl shadow-sm border-2 border-blue-500 p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded">
+                  Model 1 — Model Usulan
+                </span>
+                <h3 class="text-lg font-bold text-slate-900 mt-1">FaceNet + CBAM (Cosine)</h3>
+              </div>
+              <span id="m1StatusBadge" class="px-3 py-1 rounded-full text-xs font-bold"></span>
+            </div>
+
+            <div class="my-4 p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 gap-4 text-center">
+              <div>
+                <p class="text-xs text-slate-500">Jarak Cosine (1 - cos θ)</p>
+                <p id="m1Distance" class="text-2xl font-extrabold text-slate-900 mt-0.5">-</p>
+                <p id="m1ThresholdText" class="text-[11px] text-slate-500 mt-0.5">Threshold: &lt; 0.6400</p>
+              </div>
+              <div>
+                <p class="text-xs text-slate-500">Tingkat Kemiripan</p>
+                <p id="m1Similarity" class="text-2xl font-extrabold text-blue-600 mt-0.5">-</p>
+                <p id="m1Margin" class="text-[11px] text-slate-500 mt-0.5">Margin: -</p>
+              </div>
+            </div>
+
+            <table class="w-full text-xs text-left border-collapse">
+              <tbody class="divide-y divide-slate-100">
+                <tr>
+                  <td class="py-2 text-slate-500">Arsitektur Backbone</td>
+                  <td class="py-2 font-medium text-slate-800 text-right">Inception-ResNet (Mixed_7a) + CBAM</td>
+                </tr>
+                <tr>
+                  <td class="py-2 text-slate-500">Dimensi Vektor Embedding</td>
+                  <td class="py-2 font-medium text-slate-800 text-right">128-dimensi (L2 Normalized)</td>
+                </tr>
+                <tr>
+                  <td class="py-2 text-slate-500">Akurasi Uji LFW (Jurnal)</td>
+                  <td class="py-2 font-semibold text-emerald-700 text-right">91.37% (F1-Score: 91.64%)</td>
+                </tr>
+                <tr>
+                  <td class="py-2 text-slate-500">Waktu Inferensi (Latency)</td>
+                  <td id="m1Latency" class="py-2 font-mono font-medium text-slate-800 text-right">- ms</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Card Model 2 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-300 p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700 bg-slate-200 px-2.5 py-0.5 rounded">
+                  Model 2 — Baseline Pembanding
+                </span>
+                <h3 class="text-lg font-bold text-slate-900 mt-1">FaceNet Standar (Euclidean)</h3>
+              </div>
+              <span id="m2StatusBadge" class="px-3 py-1 rounded-full text-xs font-bold"></span>
+            </div>
+
+            <div class="my-4 p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 gap-4 text-center">
+              <div>
+                <p class="text-xs text-slate-500">Jarak Euclidean (L2)</p>
+                <p id="m2Distance" class="text-2xl font-extrabold text-slate-900 mt-0.5">-</p>
+                <p id="m2ThresholdText" class="text-[11px] text-slate-500 mt-0.5">Threshold: &lt; 1.0000</p>
+              </div>
+              <div>
+                <p class="text-xs text-slate-500">Tingkat Kemiripan</p>
+                <p id="m2Similarity" class="text-2xl font-extrabold text-slate-700 mt-0.5">-</p>
+                <p id="m2Margin" class="text-[11px] text-slate-500 mt-0.5">Margin: -</p>
+              </div>
+            </div>
+
+            <table class="w-full text-xs text-left border-collapse">
+              <tbody class="divide-y divide-slate-100">
+                <tr>
+                  <td class="py-2 text-slate-500">Arsitektur Backbone</td>
+                  <td class="py-2 font-medium text-slate-800 text-right">Inception-ResNet Utuh (Tanpa Atensi)</td>
+                </tr>
+                <tr>
+                  <td class="py-2 text-slate-500">Dimensi Vektor Embedding</td>
+                  <td class="py-2 font-medium text-slate-800 text-right">512-dimensi (Tanpa L2 Norm)</td>
+                </tr>
+                <tr>
+                  <td class="py-2 text-slate-500">Akurasi Uji LFW (Jurnal)</td>
+                  <td class="py-2 font-semibold text-slate-700 text-right">90.77% (F1-Score: 90.96%)</td>
+                </tr>
+                <tr>
+                  <td class="py-2 text-slate-500">Waktu Inferensi (Latency)</td>
+                  <td id="m2Latency" class="py-2 font-mono font-medium text-slate-800 text-right">- ms</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Tabel Log Pengujian untuk Ekspor Data Jurnal -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-semibold text-slate-900">
+              3. Log Riwayat Pengujian Empiris (Untuk Tabel Naskah Jurnal)
+            </h2>
+            <p class="text-xs text-slate-500">Data otomatis terakumulasi selama sesi ini dan dapat diekspor ke format CSV.</p>
+          </div>
+          <button id="exportCsvBtn" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 px-4 rounded-lg transition w-fit">
+            Unduh Log Pengujian (.CSV)
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <th class="p-2.5 font-semibold">No</th>
+                <th class="p-2.5 font-semibold">Label Subjek</th>
+                <th class="p-2.5 font-semibold">Kondisi Citra</th>
+                <th class="p-2.5 font-semibold">Jarak M1 (Cos)</th>
+                <th class="p-2.5 font-semibold">Thres M1</th>
+                <th class="p-2.5 font-semibold">Keputusan M1</th>
+                <th class="p-2.5 font-semibold">Jarak M2 (Eucl)</th>
+                <th class="p-2.5 font-semibold">Thres M2</th>
+                <th class="p-2.5 font-semibold">Keputusan M2</th>
+              </tr>
+            </thead>
+            <tbody id="logTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    const inputKtp = document.getElementById("inputKtp");
+    const inputSelfie = document.getElementById("inputSelfie");
+    const previewKtp = document.getElementById("previewKtp");
+    const previewSelfie = document.getElementById("previewSelfie");
+    const placeholderKtp = document.getElementById("placeholderKtp");
+    const placeholderSelfie = document.getElementById("placeholderSelfie");
+    const verifyForm = document.getElementById("verifyForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const btnText = document.getElementById("btnText");
+    const btnSpinner = document.getElementById("btnSpinner");
+    const errorBox = document.getElementById("errorBox");
+    const resultSection = document.getElementById("resultSection");
+    const logTableBody = document.getElementById("logTableBody");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+
+    const sessionLogs = [];
+
+    function handlePreview(inputEl, imgEl, placeholderEl) {
+      inputEl.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          imgEl.src = ev.target.result;
+          imgEl.classList.remove("hidden");
+          placeholderEl.classList.add("hidden");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    handlePreview(inputKtp, previewKtp, placeholderKtp);
+    handlePreview(inputSelfie, previewSelfie, placeholderSelfie);
+
+    function applyStatusBadge(el, isValid, label) {
+      el.textContent = label;
+      if (isValid) {
+        el.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300";
+      } else {
+        el.className = "px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300";
+      }
+    }
+
+    verifyForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorBox.classList.add("hidden");
+
+      const formData = new FormData();
+      formData.append("ktp_file", inputKtp.files[0]);
+      formData.append("selfie_file", inputSelfie.files[0]);
+      formData.append("degradation_mode", document.getElementById("degradationMode").value);
+      formData.append("threshold_m1", document.getElementById("thresholdM1").value);
+      formData.append("threshold_m2", document.getElementById("thresholdM2").value);
+
+      submitBtn.disabled = true;
+      btnText.textContent = "Mengekstrak Fitur...";
+      btnSpinner.classList.remove("hidden");
+
+      try {
+        const response = await fetch("/api/verify", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.detail || "Terjadi kesalahan saat memproses citra.");
+        }
+
+        // Update Preprocessing UI
+        document.getElementById("appliedModeBadge").textContent = "Kondisi: " + data.degradation_applied;
+        document.getElementById("cropKtpImg").src = data.preprocessing.ktp_crop_base64;
+        document.getElementById("cropSelfieImg").src = data.preprocessing.selfie_crop_base64;
+        const kb = data.preprocessing.ktp_bbox;
+        const sb = data.preprocessing.selfie_bbox;
+        document.getElementById("bboxKtpText").textContent = `ROI: (${kb.x}, ${kb.y}, ${kb.w}×${kb.h})`;
+        document.getElementById("bboxSelfieText").textContent = `ROI: (${sb.x}, ${sb.y}, ${sb.w}×${sb.h})`;
+
+        // Update Model 1 (FaceNet + CBAM Cosine)
+        const m1 = data.model_1;
+        applyStatusBadge(document.getElementById("m1StatusBadge"), m1.is_valid, m1.status_label);
+        document.getElementById("m1Distance").textContent = m1.distance.toFixed(4);
+        document.getElementById("m1ThresholdText").textContent = `Threshold: < ${m1.threshold.toFixed(4)}`;
+        document.getElementById("m1Similarity").textContent = m1.similarity_percent.toFixed(2) + "%";
+        document.getElementById("m1Margin").textContent = `Selisih Threshold: ${m1.margin_to_threshold >= 0 ? "+" : ""}${m1.margin_to_threshold.toFixed(4)}`;
+        document.getElementById("m1Latency").textContent = `${m1.inference_time_ms.toFixed(2)} ms`;
+
+        // Update Model 2 (FaceNet Standar Euclidean)
+        const m2 = data.model_2;
+        applyStatusBadge(document.getElementById("m2StatusBadge"), m2.is_valid, m2.status_label);
+        document.getElementById("m2Distance").textContent = m2.distance.toFixed(4);
+        document.getElementById("m2ThresholdText").textContent = `Threshold: < ${m2.threshold.toFixed(4)}`;
+        document.getElementById("m2Similarity").textContent = m2.similarity_percent.toFixed(2) + "%";
+        document.getElementById("m2Margin").textContent = `Selisih Threshold: ${m2.margin_to_threshold >= 0 ? "+" : ""}${m2.margin_to_threshold.toFixed(4)}`;
+        document.getElementById("m2Latency").textContent = `${m2.inference_time_ms.toFixed(2)} ms`;
+
+        // Simpan ke Riwayat Sesi
+        const subjectInput = document.getElementById("sampleLabel").value.trim();
+        const subjectName = subjectInput || `Uji_${sessionLogs.length + 1}`;
+        const logEntry = {
+          no: sessionLogs.length + 1,
+          subject: subjectName,
+          condition: data.degradation_applied,
+          m1_dist: m1.distance.toFixed(4),
+          m1_thres: m1.threshold.toFixed(2),
+          m1_status: m1.status_label,
+          m1_ms: m1.inference_time_ms.toFixed(2),
+          m2_dist: m2.distance.toFixed(4),
+          m2_thres: m2.threshold.toFixed(2),
+          m2_status: m2.status_label,
+          m2_ms: m2.inference_time_ms.toFixed(2),
+        };
+        sessionLogs.push(logEntry);
+        renderLogTable();
+
+        resultSection.classList.remove("hidden");
+        resultSection.scrollIntoView({ behavior: "smooth" });
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        btnText.textContent = "Proses Verifikasi (Model 1 & 2)";
+        btnSpinner.classList.add("hidden");
+      }
+    });
+
+    function renderLogTable() {
+      logTableBody.innerHTML = sessionLogs
+        .map(
+          (row) => `
+          <tr class="hover:bg-slate-50">
+            <td class="p-2.5 font-medium">${row.no}</td>
+            <td class="p-2.5 font-semibold text-slate-800">${row.subject}</td>
+            <td class="p-2.5 text-slate-600">${row.condition}</td>
+            <td class="p-2.5 font-mono font-bold text-blue-700">${row.m1_dist}</td>
+            <td class="p-2.5 font-mono text-slate-500">${row.m1_thres}</td>
+            <td class="p-2.5 font-semibold ${row.m1_status.startsWith("VALID") ? "text-emerald-700" : "text-rose-700"}">${row.m1_status}</td>
+            <td class="p-2.5 font-mono font-bold text-slate-800">${row.m2_dist}</td>
+            <td class="p-2.5 font-mono text-slate-500">${row.m2_thres}</td>
+            <td class="p-2.5 font-semibold ${row.m2_status.startsWith("VALID") ? "text-emerald-700" : "text-rose-700"}">${row.m2_status}</td>
+          </tr>
+        `
+        )
+        .join("");
+    }
+
+    exportCsvBtn.addEventListener("click", () => {
+      if (sessionLogs.length === 0) return;
+      const headers = [
+        "No",
+        "Label_Subjek",
+        "Kondisi_Citra",
+        "Jarak_Model1_CBAM_Cosine",
+        "Threshold_Model1",
+        "Keputusan_Model1",
+        "Waktu_Model1_ms",
+        "Jarak_Model2_Std_Euclidean",
+        "Threshold_Model2",
+        "Keputusan_Model2",
+        "Waktu_Model2_ms",
+      ];
+      const csvRows = [
+        headers.join(","),
+        ...sessionLogs.map((r) =>
+          [
+            r.no,
+            `"${r.subject}"`,
+            `"${r.condition}"`,
+            r.m1_dist,
+            r.m1_thres,
+            `"${r.m1_status}"`,
+            r.m1_ms,
+            r.m2_dist,
+            r.m2_thres,
+            `"${r.m2_status}"`,
+            r.m2_ms,
+          ].join(",")
+        ),
+      ];
+      const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "hasil_pengujian_model1_vs_model2.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>

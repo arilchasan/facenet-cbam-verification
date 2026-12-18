@@ -1,0 +1,10 @@
+.git
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+data_tim/
+data/
+*.csv
+buat_web.py
+jalankan.bat

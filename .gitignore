@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Data uji berisi foto KTP/swafoto: JANGAN di-commit (data biometrik)
+data_tim/
+data/
+*.csv
+
+# Generator lama: isinya sudah berbeda dari app/ dan akan menimpa kode jika dijalankan
+buat_web.py

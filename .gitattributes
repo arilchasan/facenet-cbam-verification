@@ -1,0 +1,2 @@
+# File bobot model (>10 MB) disimpan dengan Git LFS (wajib di Hugging Face, disarankan di GitHub)
+*.h5 filter=lfs diff=lfs merge=lfs -text
